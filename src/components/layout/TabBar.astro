@@ -12,33 +12,33 @@ const firstTabId = tabs[0]?.id ?? '';
   data-tabbar
   class="fixed bottom-0 inset-x-0 z-50 pointer-events-none"
 >
-  <div class="mx-auto max-w-2xl px-3 pb-3 sm:pb-5" style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom));">
-    <div class="relative pointer-events-auto">
+  <div class="mx-auto max-w-2xl px-1.5 sm:px-3 pb-2.5 sm:pb-5" style="padding-bottom: max(0.65rem, env(safe-area-inset-bottom));">
+    <div class="relative pointer-events-auto w-full">
       <!-- ⭐ شیشه‌ی نشانگر (حباب لغزان) -->
       <div
-  data-tab-indicator
-  class="absolute top-1.5 bottom-1.5 rounded-[24px] transition-all duration-500 pointer-events-none"
-  style="
-    left: 0;
-    width: 0;
-    opacity: 0;
-    background: linear-gradient(
-      180deg,
-      rgba(245, 166, 35, 0.22) 0%,
-      rgba(232, 131, 58, 0.16) 100%
-    );
-    border: 1.5px solid rgba(245, 166, 35, 0.45);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.85),
-      inset 0 -1px 0 rgba(232, 131, 58, 0.15),
-      0 4px 16px rgba(232, 131, 58, 0.2),
-      0 0 12px rgba(245, 166, 35, 0.15);
-  "
-  aria-hidden="true"
-></div>
+        data-tab-indicator
+        class="absolute top-1 bottom-1 sm:top-1.5 sm:bottom-1.5 rounded-[18px] sm:rounded-[24px] transition-all duration-500 pointer-events-none z-10"
+        style="
+          left: 0;
+          width: 0;
+          opacity: 0;
+          background: linear-gradient(
+            180deg,
+            rgba(245, 166, 35, 0.22) 0%,
+            rgba(232, 131, 58, 0.16) 100%
+          );
+          border: 1.5px solid rgba(245, 166, 35, 0.45);
+          box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.85),
+            inset 0 -1px 0 rgba(232, 131, 58, 0.15),
+            0 4px 16px rgba(232, 131, 58, 0.2),
+            0 0 12px rgba(245, 166, 35, 0.15);
+        "
+        aria-hidden="true"
+      ></div>
 
-      <!-- ⭐ نوار تب‌ها با Liquid Glass -->
-      <div class="tabbar-glass relative flex items-center justify-around gap-0.5 px-2 py-2">
+      <!-- ⭐ نوار تب‌ها با تقسیم مساوی بین تمام تب‌ها در موبایل و دسکتاپ -->
+      <div class="tabbar-glass relative flex items-stretch justify-between gap-0.5 px-1 py-1.5 sm:px-2 sm:py-2 w-full">
         {tabs.map((tab) => (
           <TabButton
             id={tab.id}

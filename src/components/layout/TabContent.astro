@@ -3,10 +3,11 @@ import { getEnabledTabs } from '../../utils/config';
 
 import BiographyModule from '../../modules/biography/BiographyModule.astro';
 import GalleryModule from '../../modules/gallery/GalleryModule.astro';
+import SharedMemoriesModule from '../../modules/memories/SharedMemoriesModule.astro';
 import TimelineModule from '../../modules/timeline/TimelineModule.astro';
 import NavigateModule from '../../modules/navigate/NavigateModule.astro';
 import ContactsModule from '../../modules/contacts/ContactsModule.astro';
-import CandlesModule from '../../modules/candles/CandlesModule.astro'; // <-- ۱. ایمپورت ماژول شمع یادبود
+import CandlesModule from '../../modules/candles/CandlesModule.astro';
 
 const tabs = getEnabledTabs();
 const firstTabId = tabs[0]?.id ?? '';
@@ -14,10 +15,11 @@ const firstTabId = tabs[0]?.id ?? '';
 const moduleMap = {
   biography: BiographyModule,
   gallery: GalleryModule,
+  'shared-memories': SharedMemoriesModule,
   timeline: TimelineModule,
   navigate: NavigateModule,
   contacts: ContactsModule,
-  candles: CandlesModule, // <-- ۲. اضافه کردن به مپ ماژول‌ها
+  candles: CandlesModule,
 } as const;
 ---
 

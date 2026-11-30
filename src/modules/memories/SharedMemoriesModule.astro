@@ -1,0 +1,452 @@
+---
+// ============================================================
+// خاطرات مشترک همراهان با بهینه‌سازی خودکار تصاویر و ویدیوها
+// ============================================================
+import { Image, getImage } from 'astro:assets';
+
+const photoMetadata = import.meta.glob<any>(
+  '/src/assets/shared-memories/*.{jpg,jpeg,png,webp,avif}',
+  { eager: true, import: 'default' }
+);
+
+const photoOriginals = import.meta.glob<string>(
+  '/src/assets/shared-memories/*.{jpg,jpeg,png,webp,avif}',
+  { eager: true, query: '?url', import: 'default' }
+);
+
+const videoUrls = import.meta.glob<string>(
+  '/src/assets/shared-memories/*.{mp4,webm,mov,m4v}',
+  { eager: true, query: '?url', import: 'default' }
+);
+
+const videoBasenames = new Set<string>();
+for (const path of Object.keys(videoUrls)) {
+  videoBasenames.add(path.split('/').pop()!.replace(/\.[^.]+$/, ''));
+}
+
+const videoThumbs: Record<string, any> = {};
+const standalonePhotos: [string, any][] = [];
+
+for (const [path, metadata] of Object.entries(photoMetadata)) {
+  const basename = path.split('/').pop()!.replace(/\.[^.]+$/, '');
+  if (videoBasenames.has(basename)) {
+    videoThumbs[basename] = metadata;
+  } else {
+    standalonePhotos.push([path, metadata]);
+  }
+}
+
+type MediaItem = {
+  type: 'image' | 'video';
+  lightboxSrc: string;
+  originalSrc: string;
+  metadata: any | null;
+  filename: string;
+  sortKey: string;
+};
+
+const photoItems: MediaItem[] = await Promise.all(
+  standalonePhotos.map(async ([path, metadata]) => {
+    const file = path.split('/').pop()!;
+    const basename = file.replace(/\.[^.]+$/, '');
+    const ext = file.split('.').pop()!.toLowerCase();
+    const originalSrc = photoOriginals[path] ?? metadata.src;
+
+    const optimized = await getImage({
+      src: metadata,
+      width: 1400,
+      format: 'webp',
+      quality: 82,
+    });
+
+    return {
+      type: 'image' as const,
+      lightboxSrc: optimized.src,
+      originalSrc,
+      metadata,
+      filename: `${basename}.${ext}`,
+      sortKey: file,
+    };
+  })
+);
+
+const videoItems: MediaItem[] = Object.entries(videoUrls).map(([path, url]) => {
+  const file = path.split('/').pop()!;
+  const basename = file.replace(/\.[^.]+$/, '');
+  const ext = file.split('.').pop()!.toLowerCase();
+
+  return {
+    type: 'video' as const,
+    lightboxSrc: url,
+    originalSrc: url,
+    metadata: videoThumbs[basename] ?? null,
+    filename: `${basename}.${ext}`,
+    sortKey: file,
+  };
+});
+
+const items: MediaItem[] = [...photoItems, ...videoItems];
+items.sort((a, b) =>
+  a.sortKey.localeCompare(b.sortKey, undefined, { numeric: true, sensitivity: 'base' })
+);
+
+const photoCount = items.filter((i) => i.type === 'image').length;
+const videoCount = items.filter((i) => i.type === 'video').length;
+
+const mediaData = items.map((item) => ({
+  type: item.type,
+  src: item.lightboxSrc,
+  originalSrc: item.originalSrc,
+  filename: item.filename,
+}));
+---
+
+<div class="px-4 py-8 max-w-6xl mx-auto">
+  <!-- سربرگ شیشه‌ای -->
+  <header class="lg-card p-6 sm:p-8 text-center mb-6">
+    <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-amber-100 to-orange-100 text-3xl mb-4 shadow-glass">
+      🤝
+    </div>
+    <h2 class="text-2xl font-bold text-stone-800 mb-2">خاطرات مشترک همراهان</h2>
+    <p class="text-xs sm:text-sm text-stone-600 max-w-md mx-auto mb-2 leading-relaxed">
+      قاب‌هایی ماندگار از لحظات با هم بودن؛ عکس‌ها و ویدیوهای ارسالی خانواده و دوستان
+    </p>
+    {items.length > 0 && (
+      <p class="text-xs text-stone-500">
+        {photoCount > 0 && `${photoCount} تصویر`}
+        {photoCount > 0 && videoCount > 0 && ' • '}
+        {videoCount > 0 && `${videoCount} ویدیو`}
+      </p>
+    )}
+  </header>
+
+  {items.length === 0 ? (
+    <div class="lg-card p-12 text-center border-2 border-dashed border-amber-300/60">
+      <div class="text-6xl mb-4">🤝</div>
+      <p class="text-stone-600 text-sm font-medium mb-2">هنوز خاطره مشترکی اضافه نشده است</p>
+      <p class="text-stone-400 text-xs">
+        عکس‌ها و ویدیوهای افقی و عمودی را در پوشه‌ی
+        <code dir="ltr" class="bg-white/60 px-2 py-1 rounded text-[11px]">src/assets/shared-memories/</code>
+        قرار دهید
+      </p>
+    </div>
+  ) : (
+    <div data-shared-masonry class="gallery-masonry">
+      {items.map((item, index) => (
+        <button
+          type="button"
+          class="gallery-item group"
+          data-shared-index={index}
+          aria-label={item.type === 'video' ? 'پخش ویدیو' : 'مشاهده تصویر'}
+        >
+          {item.type === 'video' ? (
+            item.metadata ? (
+              <Image
+                src={item.metadata}
+                alt=""
+                widths={[280, 420, 560]}
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                format="webp"
+                quality={75}
+                loading="lazy"
+                decoding="async"
+                class="gallery-thumb"
+              />
+            ) : (
+              <video
+                src={`${item.originalSrc}#t=0.1`}
+                muted
+                playsinline
+                preload="metadata"
+                class="gallery-thumb pointer-events-none"
+              />
+            )
+          ) : (
+            <Image
+              src={item.metadata}
+              alt=""
+              widths={[280, 420, 560]}
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              format="webp"
+              quality={75}
+              loading="lazy"
+              decoding="async"
+              class="gallery-thumb"
+            />
+          )}
+
+          {item.type === 'video' && (
+            <div class="gallery-play-overlay" aria-hidden="true">
+              <div class="gallery-play-btn">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M8 5v14l11-7z"/>
+                </svg>
+              </div>
+            </div>
+          )}
+
+          <div class="gallery-hover-overlay" aria-hidden="true">
+            <div class="gallery-download-btn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+            </div>
+          </div>
+        </button>
+      ))}
+    </div>
+  )}
+</div>
+
+<!-- ============================================================ -->
+<!-- Lightbox اختصاصی خاطرات مشترک -->
+<!-- ============================================================ -->
+<div
+  data-shared-lightbox
+  hidden
+  role="dialog"
+  aria-modal="true"
+  aria-label="نمایش خاطره مشترک"
+  class="fixed inset-0 z-[300] lg-overlay"
+>
+  <button
+    type="button"
+    data-shared-lightbox-close
+    aria-label="بستن"
+    class="lg-thin absolute top-4 end-4 z-30 w-12 h-12 rounded-full text-white flex items-center justify-center transition-all active:scale-95 hover:bg-white/35"
+  >
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+      <line x1="18" y1="6" x2="6" y2="18"/>
+      <line x1="6" y1="6" x2="18" y2="18"/>
+    </svg>
+  </button>
+
+  <a
+    data-shared-lightbox-download
+    href="#"
+    download
+    aria-label="دانلود کیفیت اصلی"
+    class="lg-button-primary absolute top-4 end-20 z-30 h-12 px-5 flex items-center gap-2 font-bold text-xs"
+  >
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="7 10 12 15 17 10"/>
+      <line x1="12" y1="15" x2="12" y2="3"/>
+    </svg>
+    <span>دانلود</span>
+  </a>
+
+  <button
+    type="button"
+    data-shared-lightbox-prev
+    aria-label="قبلی"
+    class="lg-thin absolute start-2 sm:start-4 top-1/2 -translate-y-1/2 z-30 w-12 h-12 rounded-full text-white flex items-center justify-center transition-all active:scale-95 hover:bg-white/35"
+  >
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="15 18 9 12 15 6"/>
+    </svg>
+  </button>
+
+  <button
+    type="button"
+    data-shared-lightbox-next
+    aria-label="بعدی"
+    class="lg-thin absolute end-2 sm:end-4 top-1/2 -translate-y-1/2 z-30 w-12 h-12 rounded-full text-white flex items-center justify-center transition-all active:scale-95 hover:bg-white/35"
+  >
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="9 18 15 12 9 6"/>
+    </svg>
+  </button>
+
+  <div
+    data-shared-lightbox-content
+    class="absolute inset-0 flex items-center justify-center p-4 sm:p-16"
+  ></div>
+
+  <div
+    data-shared-lightbox-counter
+    class="absolute bottom-6 inset-x-0 flex justify-center pointer-events-none"
+  >
+    <div class="lg-thin px-4 py-2 text-xs font-medium text-white tabular-nums">
+      1 / 1
+    </div>
+  </div>
+</div>
+
+<script type="application/json" data-shared-data set:html={JSON.stringify(mediaData)} />
+
+<style is:global>
+  [data-shared-lightbox] {
+    animation: lightbox-fade 0.3s ease-out;
+  }
+
+  [data-shared-lightbox-content] img,
+  [data-shared-lightbox-content] video {
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 24px;
+    box-shadow:
+      0 25px 60px -12px rgba(0, 0, 0, 0.5),
+      0 8px 24px -4px rgba(0, 0, 0, 0.3);
+    animation: lightbox-zoom 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+</style>
+
+<script>
+  function initSharedMemories() {
+    const dataEl = document.querySelector<HTMLScriptElement>('[data-shared-data]');
+    const masonry = document.querySelector<HTMLElement>('[data-shared-masonry]');
+    const lightbox = document.querySelector<HTMLElement>('[data-shared-lightbox]');
+    const content = document.querySelector<HTMLElement>('[data-shared-lightbox-content]');
+    const counter = document.querySelector<HTMLElement>('[data-shared-lightbox-counter]');
+    const closeBtn = document.querySelector<HTMLButtonElement>('[data-shared-lightbox-close]');
+    const prevBtn = document.querySelector<HTMLButtonElement>('[data-shared-lightbox-prev]');
+    const nextBtn = document.querySelector<HTMLButtonElement>('[data-shared-lightbox-next]');
+    const downloadBtn = document.querySelector<HTMLAnchorElement>('[data-shared-lightbox-download]');
+
+    if (!dataEl || !masonry || !lightbox || !content) return;
+
+    type MediaItem = {
+      type: 'image' | 'video';
+      src: string;
+      originalSrc: string;
+      filename: string;
+    };
+
+    let media: MediaItem[] = [];
+    try {
+      media = JSON.parse(dataEl.textContent || '[]');
+    } catch {
+      media = [];
+    }
+
+    if (media.length === 0) return;
+
+    let currentIndex = -1;
+    let touchStartX = 0;
+    let touchStartY = 0;
+
+    function openLightbox(index: number) {
+      if (index < 0 || index >= media.length) return;
+      currentIndex = index;
+
+      const item = media[index];
+      content!.innerHTML = '';
+
+      if (item.type === 'video') {
+        const video = document.createElement('video');
+        video.src = item.src;
+        video.controls = true;
+        video.autoplay = true;
+        video.playsInline = true;
+        video.preload = 'metadata';
+        content!.appendChild(video);
+      } else {
+        const img = document.createElement('img');
+        img.src = item.src;
+        img.alt = '';
+        img.decoding = 'async';
+        content!.appendChild(img);
+      }
+
+      if (downloadBtn) {
+        downloadBtn.href = item.originalSrc;
+        downloadBtn.download = item.filename;
+      }
+
+      if (counter) {
+        counter.innerHTML = `
+          <div class="lg-thin px-4 py-2 text-xs font-medium text-white tabular-nums">
+            ${index + 1} / ${media.length}
+          </div>
+        `;
+      }
+
+      lightbox!.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeBtn?.focus();
+    }
+
+    function closeLightbox() {
+      const video = content!.querySelector('video');
+      if (video) {
+        video.pause();
+        video.src = '';
+      }
+      content!.innerHTML = '';
+      lightbox!.hidden = true;
+      document.body.style.overflow = '';
+      currentIndex = -1;
+    }
+
+    function goNext() {
+      if (media.length === 0) return;
+      openLightbox((currentIndex + 1) % media.length);
+    }
+
+    function goPrev() {
+      if (media.length === 0) return;
+      openLightbox((currentIndex - 1 + media.length) % media.length);
+    }
+
+    masonry.querySelectorAll<HTMLButtonElement>('[data-shared-index]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.sharedIndex ?? '-1', 10);
+        if (idx >= 0) openLightbox(idx);
+      });
+    });
+
+    closeBtn?.addEventListener('click', closeLightbox);
+    nextBtn?.addEventListener('click', goNext);
+    prevBtn?.addEventListener('click', goPrev);
+
+    lightbox.addEventListener('click', (e) => {
+      if (e.target === lightbox) closeLightbox();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (lightbox.hidden) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeLightbox();
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (e.key === 'ArrowLeft') goNext();
+        else goPrev();
+      }
+    });
+
+    lightbox.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      },
+      { passive: true }
+    );
+
+    lightbox.addEventListener(
+      'touchend',
+      (e) => {
+        if (e.changedTouches.length !== 1) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+
+        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 60) {
+          if (dx < 0) goNext();
+          else goPrev();
+        }
+      },
+      { passive: true }
+    );
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initSharedMemories);
+  } else {
+    initSharedMemories();
+  }
+</script>

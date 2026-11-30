@@ -4,6 +4,8 @@
  */
 export const iconMap: Record<string, string> = {
   user: '👤',
+  users: '🤝',
+  'heart-handshake': '🤝',
   image: '🖼️',
   clock: '⏱️',
   'map-pin': '📍',
